@@ -33,7 +33,7 @@ $('language').addEventListener('change', event => {
 });
 renderLanguage();
 function stop() { revision++; scanner?.stop(); $('stop').hidden = true; startKey = 'again'; $('start').textContent = t(startKey); }
-function clearResult() { $('result').hidden = true; $('reagent').textContent = ''; $('ref').textContent = ''; $('lot').textContent = ''; }
+function clearResult() { document.querySelector('.camera').hidden = false; $('result').hidden = true; $('reagent').textContent = ''; $('ref').textContent = ''; $('lot').textContent = ''; }
 function show(payload) {
   stop(); clearResult();
   const matches = findMatches(payload, rows);
@@ -43,7 +43,9 @@ function show(payload) {
   $('reagent').textContent = row.reagent;
   $('ref').textContent = row.ref;
   $('lot').textContent = `LOT ${row.lot}`;
+  document.querySelector('.camera').hidden = true;
   $('result').hidden = false;
+  $('result').scrollIntoView({block:'nearest', behavior:'smooth'});
   status('found');
 }
 async function scanPhoto(file) {
