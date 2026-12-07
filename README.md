@@ -29,3 +29,5 @@ data.json 来源：用户提供的 Seamaty Scan to Check.xlsx / Sheet1，列 Rea
 ## 依赖
 
 vendor/ 包含 qr-scanner 1.4.2 及其 MIT 许可证，来源 https://github.com/nimiq/qr-scanner 。无需运行时 CDN。原始示例照片和 Excel 未包含在公开仓库。
+
+相机启动支持取消和超时重试，每次使用独立的视频元素以隔离过期权限请求。页面脚本、样式与语言文件使用同步版本号，避免浏览器缓存混用导致初始化中断。

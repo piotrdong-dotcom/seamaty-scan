@@ -1,6 +1,6 @@
 import QrScanner from './vendor/qr-scanner.min.js';
 import { findMatches } from './lookup.js';
-import { messages, detectLanguage, translate } from './i18n.js';
+import { messages, detectLanguage, translate } from './i18n.js?v=20261207-4';
 const $ = id => document.getElementById(id);
 let rows = [], scanner, busy = false, revision = 0, loaded = false;
 let language = detectLanguage(navigator.languages || [navigator.language]);
@@ -31,7 +31,12 @@ $('language').addEventListener('change', event => {
   renderLanguage();
 });
 renderLanguage();
-function stop() { revision++; scanner?.stop(); $('stop').hidden = true; startKey = 'again'; $('start').textContent = t(startKey); }
+function stop() {
+  revision++; busy = false;
+  scanner?.destroy(); scanner = undefined;
+  $('start').disabled = !loaded;
+  $('stop').hidden = true; startKey = 'again'; $('start').textContent = t(startKey);
+}
 function clearResult() { $('lot-select').value = '';  document.querySelector('.camera').hidden = false; $('result').hidden = true; $('reagent').textContent = ''; $('ref').textContent = ''; $('lot').textContent = ''; }
 function show(payload, exact = false) {
   stop(); clearResult();
@@ -76,27 +81,43 @@ async function start() {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     status('insecure', true); return;
   }
-  busy = true; $('start').disabled = true;
+  stop();
+  busy = true; $('start').disabled = true; $('stop').hidden = false;
   const attempt = ++revision;
   status('opening');
-  try {
-    scanner ??= new QrScanner($('video'), result => show(result.data), {
+  let timeout;
+  // Give each attempt its own video: an old permission request or delayed stop
+  // must never attach to, pause, or clear a newer camera stream.
+  const video = $('video').cloneNode(false);
+  $('video').replaceWith(video);
+  const currentScanner = new QrScanner(video, result => {
+    if (attempt === revision) show(result.data);
+  }, {
       preferredCamera: 'environment', returnDetailedScanResult: true,
       maxScansPerSecond: 8,
       calculateScanRegion: video => {
-        const size = Math.round(Math.min(video.videoWidth, video.videoHeight) * .85);
+        const size = Math.max(1, Math.round(Math.min(video.videoWidth, video.videoHeight) * .7));
         return {x:Math.round((video.videoWidth-size)/2),y:Math.round((video.videoHeight-size)/2),width:size,height:size,downScaledWidth:800,downScaledHeight:800};
       }
     });
-    await scanner.start();
-    if (attempt !== revision) { scanner.stop(); return; }
+  scanner = currentScanner;
+  try {
+    currentScanner.setInversionMode('both');
+    await Promise.race([
+      currentScanner.start(),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('camera-timeout')), 15000); })
+    ]);
+    if (attempt !== revision) { currentScanner.destroy(); return; }
     $('stop').hidden = false; startKey = 'again'; $('start').textContent = t(startKey);
     status('scanning');
   } catch {
     if (attempt !== revision) return;
-    scanner?.stop();
+    stop();
     status('cameraError', true);
-  } finally { busy = false; $('start').disabled = false; }
+  } finally {
+    clearTimeout(timeout);
+    if (attempt === revision) { busy = false; $('start').disabled = false; }
+  }
 }
 $('start').addEventListener('click', start);
 $('stop').addEventListener('click', () => { stop(); status('closed'); });
