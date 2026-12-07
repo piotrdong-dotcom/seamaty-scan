@@ -16,7 +16,6 @@ function renderLanguage() {
   document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
   $('language').value = language; $('language-label').textContent = t('language');
-  $('payload').placeholder = t('placeholder');
   document.querySelector('.camera').setAttribute('aria-label', t('camera'));
   $('video').setAttribute('aria-label', t('video'));
   $('start').textContent = t(startKey); renderDataInfo();
@@ -33,16 +32,17 @@ $('language').addEventListener('change', event => {
 });
 renderLanguage();
 function stop() { revision++; scanner?.stop(); $('stop').hidden = true; startKey = 'again'; $('start').textContent = t(startKey); }
-function clearResult() { document.querySelector('.camera').hidden = false; $('result').hidden = true; $('reagent').textContent = ''; $('ref').textContent = ''; $('lot').textContent = ''; }
-function show(payload) {
+function clearResult() { $('lot-select').value = '';  document.querySelector('.camera').hidden = false; $('result').hidden = true; $('reagent').textContent = ''; $('ref').textContent = ''; $('lot').textContent = ''; }
+function show(payload, exact = false) {
   stop(); clearResult();
-  const matches = findMatches(payload, rows);
+  const matches = exact ? rows.filter(row => row.lot === payload) : findMatches(payload, rows);
   if (!matches.length) { status('notFound', true); return; }
   if (matches.length > 1) { status('ambiguous', true, {lots:[...new Set(matches.map(r => r.lot))].join(', ')}); return; }
   const row = matches[0];
   $('reagent').textContent = row.reagent;
   $('ref').textContent = row.ref;
   $('lot').textContent = `LOT ${row.lot}`;
+  $('lot-select').value = row.lot;
   document.querySelector('.camera').hidden = true;
   $('result').hidden = false;
   $('result').scrollIntoView({block:'nearest', behavior:'smooth'});
@@ -100,15 +100,17 @@ async function start() {
 }
 $('start').addEventListener('click', start);
 $('stop').addEventListener('click', () => { stop(); status('closed'); });
-$('manual').addEventListener('submit', event => { event.preventDefault(); show($('payload').value); });
+$('lot-select').addEventListener('change', event => {
+  if (event.target.value) show(event.target.value, true);
+});
 $('photo').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
-  stop(); clearResult(); $('photo').disabled = true; $('start').disabled = true; $('lookup').disabled = true;
+  stop(); clearResult(); $('photo').disabled = true; $('start').disabled = true; $('lot-select').disabled = true;
   status('photoScanning');
   try { const result = await scanPhoto(file); show(result.data); }
   catch { status('photoError', true); }
-  finally { $('photo').value = ''; $('photo').disabled = false; $('start').disabled = false; $('lookup').disabled = false; }
+  finally { $('photo').value = ''; $('photo').disabled = false; $('start').disabled = false; $('lot-select').disabled = false; }
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && scanner) { stop(); status('paused'); }
@@ -119,7 +121,11 @@ try {
   if (!response.ok) throw new Error('data');
   rows = await response.json();
   if (!Array.isArray(rows) || !rows.every(r => typeof r.lot === 'string' && typeof r.reagent === 'string' && typeof r.ref === 'string')) throw new Error('format');
+  for (const lot of [...new Set(rows.map(row => row.lot).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}))) {
+    const option = document.createElement('option');
+    option.value = lot; option.textContent = lot; $('lot-select').append(option);
+  }
   loaded = true; renderDataInfo();
-  for (const id of ['start','photo','lookup']) $(id).disabled = false;
+  for (const id of ['start','photo','lot-select']) $(id).disabled = false;
   await start();
 } catch { status('dataError', true); $('data-info').textContent = t('dataUnavailable'); }

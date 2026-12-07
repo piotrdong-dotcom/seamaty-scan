@@ -26,7 +26,7 @@
 <div class="actions"><button id="start" disabled>开启相机扫描</button><button data-i18n="stop" id="stop" class="secondary" hidden>关闭相机</button></div>
 
 <div class="alternatives"><label class="photo" for="photo"><span data-i18n="photo">从照片识别二维码</span><input id="photo" type="file" accept="image/*" disabled></label>
-<details><summary data-i18n="manual">手动输入 LOT / 二维码内容</summary><form id="manual"><label for="payload" data-i18n="input">LOT 或完整二维码内容</label><textarea id="payload" rows="3" placeholder="例如 261774" required></textarea><button data-i18n="lookup" id="lookup" type="submit" class="secondary" disabled>查询</button></form></details></div>
+<div class="lot-picker"><label for="lot-select" data-i18n="input">选择 LOT</label><select id="lot-select" disabled><option value="" data-i18n="placeholder">请选择 LOT</option></select></div></div>
 <footer><p id="data-info">读取数据中</p><p data-i18n="privacy">相机与照片仅在本机识别，不上传。</p><p data-i18n="help">若无法开启相机，请用 Safari 或 Chrome 打开，并允许相机权限。</p></footer>
 </main>
 <script type="module" src="app.js"></script>
